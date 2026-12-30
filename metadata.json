@@ -1,0 +1,6 @@
+{
+  "name": "New Énergie",
+  "description": "Entreprise d'énergie solaire et d'électricité du bâtiment en Côte d'Ivoire : panneaux solaires, lampes et lampadaires solaires, installation et maintenance.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

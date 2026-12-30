@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Montserrat", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --color-ne-teal: #08617a;
+  --color-ne-teal-dark: #064c61;
+  --color-ne-navy: #042a38;
+  --color-ne-emerald: #26a68d;
+  --color-ne-cyan: #23aad1;
+  --color-ne-leaf: #55ca90;
+  --color-ne-orange: #ef6122;
+  --color-ne-orange-bright: #fe8e24;
+  --color-ne-orange-hover: #d44d12;
+  --color-ne-coral: #f73e4e;
+  --color-ne-solar: #f9cc3e;
+  --color-ne-surface: #f1f9fa;
+  --color-ne-footer: #36444b;
+  --color-ne-footer-deep: #283339;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    color: #0f2e3a;
+    background-color: #ffffff;
+    overflow-x: clip;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  *:focus-visible {
+    outline: 2px solid var(--color-ne-solar);
+    outline-offset: 3px;
+  }
+}
+
+.ne-spectrum-bar {
+  background: linear-gradient(
+    90deg,
+    #f73e4e 0%,
+    #fe8e24 26%,
+    #f9cc3e 50%,
+    #55ca90 74%,
+    #23aad1 100%
+  );
+}
+
+.section-heading {
+  font-size: clamp(1.75rem, 3vw, 2.375rem);
+  line-height: 1.2;
+  font-weight: 800;
+  color: var(--color-ne-teal);
+  letter-spacing: -0.02em;
+}
+
+.section-underline {
+  width: 5rem;
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    90deg,
+    #f73e4e 0%,
+    #fe8e24 30%,
+    #f9cc3e 54%,
+    #36bca6 78%,
+    #23aad1 100%
+  );
+  margin-left: auto;
+  margin-right: auto;
+}
+
+@keyframes neProgressFill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
