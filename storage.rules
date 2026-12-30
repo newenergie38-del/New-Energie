@@ -1,0 +1,32 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isAdmin() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email == 'newenergie38@gmail.com';
+    }
+
+    match /{folder}/{fileName} {
+      // Public read for media displayed on the New Énergie website
+      allow read: if folder in ['promotions', 'services', 'products', 'realizations', 'sections', 'hero'];
+
+      // Admin-only upload with MIME type and file size limits (10 MB images, 100 MB videos)
+      allow write: if folder in ['promotions', 'services', 'products', 'realizations', 'sections', 'hero']
+        && isAdmin()
+        && request.resource != null
+        && (
+          (request.resource.contentType.matches('image/(jpeg|png|webp|gif)') && request.resource.size <= 10 * 1024 * 1024)
+          || (request.resource.contentType.matches('video/(mp4|webm|quicktime)') && request.resource.size <= 100 * 1024 * 1024)
+        );
+
+      allow delete: if folder in ['promotions', 'services', 'products', 'realizations', 'sections', 'hero']
+        && isAdmin();
+    }
+
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

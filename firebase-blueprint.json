@@ -1,0 +1,215 @@
+{
+  "entities": {
+    "Promotion": {
+      "title": "Promotion",
+      "description": "Média promotionnel (photo ou vidéo) affiché sur la page d'accueil de New Énergie.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "mediaType": { "type": "string", "enum": ["image", "video"] },
+        "mediaUrl": { "type": "string", "minLength": 10, "maxLength": 2048, "pattern": "^https://.+" },
+        "storagePath": { "type": "string", "minLength": 0, "maxLength": 500 },
+        "endDate": { "type": "string", "format": "date", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["description", "mediaType", "mediaUrl", "endDate", "active", "createdBy", "createdAt", "updatedAt"]
+    },
+    "SiteSettings": {
+      "title": "SiteSettings",
+      "description": "Configuration globale, coordonnées et interrupteurs de fonctionnalités du site.",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "country": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "whatsappDisplay": { "type": "string", "minLength": 5, "maxLength": 40 },
+        "whatsappDigits": { "type": "string", "minLength": 6, "maxLength": 20, "pattern": "^[0-9]+$" },
+        "phoneDisplay": { "type": "string", "minLength": 5, "maxLength": 40 },
+        "phoneHref": { "type": "string", "minLength": 5, "maxLength": 40, "pattern": "^tel:[+0-9]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "footerDescription": { "type": "string", "maxLength": 300 },
+        "heroVideoUrl": { "type": "string", "maxLength": 2048 },
+        "announcementEnabled": { "type": "boolean" },
+        "announcementText": { "type": "string", "maxLength": 200 },
+        "showPromotionsSection": { "type": "boolean" },
+        "showServicesSection": { "type": "boolean" },
+        "showShopSection": { "type": "boolean" },
+        "showRealizationsSection": { "type": "boolean" },
+        "showQuickLinksSection": { "type": "boolean" },
+        "showContactForm": { "type": "boolean" },
+        "showFloatingWhatsApp": { "type": "boolean" },
+        "maintenanceMode": { "type": "boolean" },
+        "maintenanceMessage": { "type": "string", "maxLength": 400 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["brandName", "whatsappDigits", "phoneDisplay", "email", "updatedAt"]
+    },
+    "Service": {
+      "title": "Service",
+      "description": "Carte de service affichée dans la section Nos services.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "highlights": { "type": "array" },
+        "imageUrl": { "type": "string", "minLength": 1, "maxLength": 2048 },
+        "storagePath": { "type": "string", "maxLength": 500 },
+        "ctaLabel": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "whatsappMessage": { "type": "string", "maxLength": 400 },
+        "order": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "highlights", "imageUrl", "ctaLabel", "order", "active", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Produit affiché dans la section Notre boutique.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "category": { "type": "string", "enum": ["eclairage", "chauffe-eau", "autre"] },
+        "categoryLabel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "priceLabel": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "artwork": { "type": "string", "enum": ["lampe", "lampadaire", "chauffe-eau", "custom"] },
+        "imageUrl": { "type": "string", "maxLength": 2048 },
+        "storagePath": { "type": "string", "maxLength": 500 },
+        "whatsappMessage": { "type": "string", "maxLength": 400 },
+        "order": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "category", "categoryLabel", "description", "priceLabel", "artwork", "order", "active", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Realization": {
+      "title": "Realization",
+      "description": "Emplacement photo ou projet réalisé dans la section Nos réalisations.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 400 },
+        "imageUrl": { "type": "string", "maxLength": 2048 },
+        "storagePath": { "type": "string", "maxLength": 500 },
+        "order": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "order", "active", "createdBy", "createdAt", "updatedAt"]
+    },
+    "HeroSequence": {
+      "title": "HeroSequence",
+      "description": "Séquence de texte qui défile automatiquement sur la vidéo d'accueil.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "subtitle": { "type": "string", "maxLength": 240 },
+        "align": { "type": "string", "enum": ["left", "center"] },
+        "showCtas": { "type": "boolean" },
+        "order": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "subtitle", "align", "showCtas", "order", "active", "createdBy", "createdAt", "updatedAt"]
+    },
+    "CustomSection": {
+      "title": "CustomSection",
+      "description": "Nouvelle section/fonctionnalité dynamique ajoutée au site depuis /admin.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "sectionType": { "type": "string", "enum": ["text", "banner", "cta", "media"] },
+        "ctaLabel": { "type": "string", "maxLength": 60 },
+        "ctaUrl": { "type": "string", "maxLength": 2048 },
+        "mediaUrl": { "type": "string", "maxLength": 2048 },
+        "mediaType": { "type": "string", "enum": ["image", "video"] },
+        "storagePath": { "type": "string", "maxLength": 500 },
+        "placement": { "type": "string", "enum": ["after_hero", "after_services", "after_shop", "after_realizations", "before_contact"] },
+        "order": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "body", "sectionType", "placement", "order", "active", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Lead": {
+      "title": "Lead",
+      "description": "Demande de devis ou message envoyé depuis le site public (PII strictement réservée à l'admin).",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 6, "maxLength": 40 },
+        "email": { "type": "string", "maxLength": 254 },
+        "serviceType": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "message": { "type": "string", "minLength": 2, "maxLength": 1500 },
+        "status": { "type": "string", "enum": ["nouveau", "en_cours", "traite"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "phone", "serviceType", "message", "status", "createdAt", "updatedAt"]
+    },
+    "SiteAnalyticsSummary": {
+      "title": "SiteAnalyticsSummary",
+      "description": "Compteurs globaux de visites et d'actions (lecture admin uniquement).",
+      "type": "object",
+      "properties": {
+        "totalVisits": { "type": "number" },
+        "whatsappClicks": { "type": "number" },
+        "phoneClicks": { "type": "number" },
+        "leadSubmissions": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["totalVisits", "whatsappClicks", "phoneClicks", "leadSubmissions", "updatedAt"]
+    },
+    "DailyStat": {
+      "title": "DailyStat",
+      "description": "Statistiques journalières de trafic (lecture admin uniquement).",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "visits": { "type": "number" },
+        "whatsappClicks": { "type": "number" },
+        "phoneClicks": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["date", "visits", "whatsappClicks", "phoneClicks", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Compte administrateur autorisé.",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string", "enum": ["admin"] },
+        "email": { "type": "string", "format": "email", "maxLength": 254 }
+      },
+      "required": ["role"]
+    }
+  },
+  "firestore": {
+    "/promotions/{promotionId}": { "schema": { "$ref": "#/entities/Promotion" }, "description": "Promotions et médias de la page d'accueil." },
+    "/site_settings/{settingId}": { "schema": { "$ref": "#/entities/SiteSettings" }, "description": "Paramètres globaux et interrupteurs de fonctionnalités." },
+    "/services/{serviceId}": { "schema": { "$ref": "#/entities/Service" }, "description": "Cartes de services dynamiques." },
+    "/products/{productId}": { "schema": { "$ref": "#/entities/Product" }, "description": "Catalogue produits de la boutique." },
+    "/realizations/{realizationId}": { "schema": { "$ref": "#/entities/Realization" }, "description": "Projets et emplacements photo des réalisations." },
+    "/hero_sequences/{sequenceId}": { "schema": { "$ref": "#/entities/HeroSequence" }, "description": "Séquences de textes de l'accueil." },
+    "/custom_sections/{sectionId}": { "schema": { "$ref": "#/entities/CustomSection" }, "description": "Nouvelles sections personnalisées ajoutées depuis /admin." },
+    "/leads/{leadId}": { "schema": { "$ref": "#/entities/Lead" }, "description": "Demandes de devis et messages clients (PII privée)." },
+    "/site_analytics/{docId}": { "schema": { "$ref": "#/entities/SiteAnalyticsSummary" }, "description": "Compteurs globaux de visites et d'interactions." },
+    "/daily_stats/{dateId}": { "schema": { "$ref": "#/entities/DailyStat" }, "description": "Statistiques quotidiennes de trafic." },
+    "/admins/{uid}": { "schema": { "$ref": "#/entities/AdminUser" }, "description": "Comptes administrateurs autorisés." }
+  }
+}

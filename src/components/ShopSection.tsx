@@ -1,21 +1,32 @@
 import { useState } from 'react';
 import { MessageCircle } from 'lucide-react';
-import { PRODUCTS, buildWhatsAppLink, type ProductCategory } from '../data/content';
+import { useSiteData } from '../context/SiteDataContext';
+import type { ProductCat } from '../lib/siteDb';
 import ProductArtwork from './ProductArtwork';
 
-const FILTER_OPTIONS: Array<{ value: ProductCategory; label: string }> = [
+type FilterValue = 'all' | ProductCat;
+
+const FILTER_OPTIONS: Array<{ value: FilterValue; label: string }> = [
   { value: 'all', label: 'Tous les produits' },
   { value: 'eclairage', label: 'Éclairage solaire' },
   { value: 'chauffe-eau', label: 'Chauffe-eau' },
+  { value: 'autre', label: 'Autres' },
 ];
 
 export default function ShopSection() {
-  const [selectedCategory, setSelectedCategory] = useState<ProductCategory>('all');
+  const { settings, products, buildWaUrl, onWhatsAppClick } = useSiteData();
+  const [selectedCategory, setSelectedCategory] = useState<FilterValue>('all');
+
+  const activeProducts = products.filter((p) => p.active);
+  if (!settings.showShopSection || activeProducts.length === 0) return null;
+
+  const hasAutre = activeProducts.some((p) => p.category === 'autre');
+  const visibleFilters = FILTER_OPTIONS.filter((opt) => opt.value !== 'autre' || hasAutre);
 
   const filteredProducts =
     selectedCategory === 'all'
-      ? PRODUCTS
-      : PRODUCTS.filter((product) => product.category === selectedCategory);
+      ? activeProducts
+      : activeProducts.filter((product) => product.category === selectedCategory);
 
   return (
     <section
@@ -32,14 +43,13 @@ export default function ShopSection() {
           </p>
         </div>
 
-        {/* Clean interactive category filter */}
         <div className="mt-10 flex justify-center">
           <div
             className="inline-flex flex-wrap items-center justify-center gap-1 rounded-xl bg-white p-1.5 shadow-sm ring-1 ring-[#23aad1]/25"
             role="tablist"
             aria-label="Filtrer les produits"
           >
-            {FILTER_OPTIONS.map((option) => {
+            {visibleFilters.map((option) => {
               const isActive = selectedCategory === option.value;
               return (
                 <button
@@ -75,8 +85,20 @@ export default function ShopSection() {
               key={product.id}
               className="flex flex-col overflow-hidden rounded-2xl border border-[#23aad1]/20 bg-white shadow-[0_6px_26px_rgba(8,97,122,0.06)] transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_14px_34px_rgba(8,97,122,0.14)]"
             >
-              <div className="aspect-[16/11] w-full overflow-hidden border-b border-slate-100">
-                <ProductArtwork type={product.artwork} />
+              <div className="aspect-[16/11] w-full overflow-hidden border-b border-slate-100 bg-[#f0f9f8]">
+                {product.imageUrl ? (
+                  <img
+                    src={product.imageUrl}
+                    alt={product.name}
+                    className="h-full w-full object-cover"
+                    referrerPolicy="no-referrer"
+                    loading="lazy"
+                  />
+                ) : (
+                  <ProductArtwork
+                    type={product.artwork === 'custom' ? 'lampe' : product.artwork}
+                  />
+                )}
               </div>
 
               <div className="flex flex-1 flex-col p-7">
@@ -93,9 +115,13 @@ export default function ShopSection() {
                   </div>
 
                   <a
-                    href={buildWhatsAppLink(product.whatsappMessage)}
+                    href={buildWaUrl(
+                      product.whatsappMessage ||
+                        `Bonjour ${settings.brandName}, je souhaite commander : ${product.name}.`
+                    )}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={onWhatsAppClick}
                     className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#ef6122] px-5 py-3 text-sm font-bold text-white shadow-sm transition-colors duration-200 hover:bg-[#d44d12]"
                   >
                     <MessageCircle className="h-4 w-4 shrink-0" />

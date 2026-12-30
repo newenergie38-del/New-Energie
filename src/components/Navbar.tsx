@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Menu, X } from 'lucide-react';
-import { CONTACT, NAV_ITEMS, buildWhatsAppLink } from '../data/content';
+import { CONTACT, NAV_ITEMS } from '../data/content';
+import { useSiteData } from '../context/SiteDataContext';
 
 export default function Navbar() {
+  const { settings, buildWaUrl, onWhatsAppClick } = useSiteData();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [activeHref, setActiveHref] = useState('#accueil');
 
@@ -33,23 +35,29 @@ export default function Navbar() {
 
   return (
     <header className="fixed top-0 left-0 right-0 z-50 bg-[#08617a] text-white shadow-[0_3px_18px_rgba(4,42,56,0.3)]">
+      {settings.announcementEnabled && settings.announcementText && (
+        <div className="bg-[#f9cc3e] px-4 py-1.5 text-center text-xs font-bold text-[#0f2e3a]">
+          {settings.announcementText}
+        </div>
+      )}
+
       <div className="flex h-16 w-full items-center justify-between pr-4 sm:h-[72px] sm:pr-6 lg:pr-8">
         {/* Zone 1: Full-height unrounded logo flush to left, top, and bottom + Wordmark */}
         <a
           href="#accueil"
           className="flex h-full shrink-0 items-center gap-3.5 whitespace-nowrap sm:gap-4 focus-visible:outline-[#f9cc3e]"
-          aria-label="New Énergie — Retour à l'accueil"
+          aria-label={`${settings.brandName} — Retour à l'accueil`}
         >
           <span className="flex h-full shrink-0 items-center justify-center overflow-hidden rounded-none bg-white px-2.5 py-1.5 sm:px-3">
             <img
               src={CONTACT.logoPath}
-              alt="Logo New Énergie"
+              alt={`Logo ${settings.brandName}`}
               className="h-full w-auto max-h-full rounded-none object-contain"
               referrerPolicy="no-referrer"
             />
           </span>
           <span className="text-lg font-extrabold tracking-tight text-white sm:text-xl">
-            {CONTACT.brandName}
+            {settings.brandName}
           </span>
         </a>
 
@@ -83,11 +91,12 @@ export default function Navbar() {
         {/* Zone 3: Single primary action + Mobile toggle */}
         <div className="flex shrink-0 items-center gap-3">
           <a
-            href={buildWhatsAppLink(
-              'Bonjour New Énergie, je souhaite demander un devis pour mon projet.'
+            href={buildWaUrl(
+              `Bonjour ${settings.brandName}, je souhaite demander un devis pour mon projet.`
             )}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={onWhatsAppClick}
             className="hidden shrink-0 whitespace-nowrap rounded-lg bg-[#ef6122] px-4 py-2 text-xs font-bold text-white shadow-sm transition-colors duration-200 hover:bg-[#d44d12] md:inline-flex md:items-center md:justify-center"
           >
             Demander un devis
@@ -135,12 +144,15 @@ export default function Navbar() {
               );
             })}
             <a
-              href={buildWhatsAppLink(
-                'Bonjour New Énergie, je souhaite demander un devis pour mon projet.'
+              href={buildWaUrl(
+                `Bonjour ${settings.brandName}, je souhaite demander un devis pour mon projet.`
               )}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={handleLinkClick}
+              onClick={() => {
+                onWhatsAppClick();
+                handleLinkClick();
+              }}
               className="mt-2 flex min-h-[44px] items-center justify-center rounded-lg bg-[#ef6122] px-4 text-sm font-bold text-white transition-colors hover:bg-[#d44d12]"
             >
               Demander un devis

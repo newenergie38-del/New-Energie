@@ -1,0 +1,362 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened global primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && (
+          request.auth.token.email == 'newenergie38@gmail.com'
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    function isSafeMediaUrl(url) {
+      return url is string
+        && url.size() <= 2048
+        && (url == '' || url.matches('^https://.+') || url.matches('^/assets/.+'));
+    }
+
+    function isSafeActionUrl(url) {
+      return url is string
+        && url.size() <= 2048
+        && (
+          url == ''
+          || url.matches('^https://.+')
+          || url.matches('^tel:[+0-9]+$')
+          || url.matches('^mailto:.+@.+')
+          || url.matches('^#[a-zA-Z0-9_-]+$')
+        );
+    }
+
+    // 3. Entity validation blueprints
+    function isValidPromotion(data) {
+      return data.keys().hasAll([
+          'description', 'mediaType', 'mediaUrl', 'endDate', 'active', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'description', 'mediaType', 'mediaUrl', 'storagePath', 'endDate', 'active', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && (!('title' in data) || (data.title is string && data.title.size() <= 120))
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 600
+        && data.mediaType in ['image', 'video']
+        && data.mediaUrl is string && data.mediaUrl.size() >= 10 && data.mediaUrl.size() <= 2048 && data.mediaUrl.matches('^https://.+')
+        && (!('storagePath' in data) || (data.storagePath is string && data.storagePath.size() <= 500))
+        && data.endDate is string && data.endDate.size() == 10 && data.endDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.active is bool
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSiteSettings(data) {
+      return data.keys().hasAll(['brandName', 'whatsappDigits', 'phoneDisplay', 'email', 'updatedAt'])
+        && data.keys().hasOnly([
+          'brandName', 'country', 'whatsappDisplay', 'whatsappDigits', 'phoneDisplay', 'phoneHref', 'email',
+          'footerDescription', 'heroVideoUrl', 'announcementEnabled', 'announcementText',
+          'showPromotionsSection', 'showServicesSection', 'showShopSection', 'showRealizationsSection',
+          'showQuickLinksSection', 'showContactForm', 'showFloatingWhatsApp',
+          'maintenanceMode', 'maintenanceMessage', 'updatedAt'
+        ])
+        && data.brandName is string && data.brandName.size() >= 1 && data.brandName.size() <= 80
+        && (!('country' in data) || (data.country is string && data.country.size() <= 80))
+        && (!('whatsappDisplay' in data) || (data.whatsappDisplay is string && data.whatsappDisplay.size() <= 40))
+        && data.whatsappDigits is string && data.whatsappDigits.size() >= 6 && data.whatsappDigits.size() <= 20 && data.whatsappDigits.matches('^[0-9]+$')
+        && data.phoneDisplay is string && data.phoneDisplay.size() >= 5 && data.phoneDisplay.size() <= 40
+        && (!('phoneHref' in data) || (data.phoneHref is string && data.phoneHref.size() <= 40 && data.phoneHref.matches('^tel:[+0-9]+$')))
+        && data.email is string && data.email.size() <= 254
+        && (!('footerDescription' in data) || (data.footerDescription is string && data.footerDescription.size() <= 300))
+        && (!('heroVideoUrl' in data) || isSafeMediaUrl(data.heroVideoUrl))
+        && (!('announcementEnabled' in data) || data.announcementEnabled is bool)
+        && (!('announcementText' in data) || (data.announcementText is string && data.announcementText.size() <= 200))
+        && (!('showPromotionsSection' in data) || data.showPromotionsSection is bool)
+        && (!('showServicesSection' in data) || data.showServicesSection is bool)
+        && (!('showShopSection' in data) || data.showShopSection is bool)
+        && (!('showRealizationsSection' in data) || data.showRealizationsSection is bool)
+        && (!('showQuickLinksSection' in data) || data.showQuickLinksSection is bool)
+        && (!('showContactForm' in data) || data.showContactForm is bool)
+        && (!('showFloatingWhatsApp' in data) || data.showFloatingWhatsApp is bool)
+        && (!('maintenanceMode' in data) || data.maintenanceMode is bool)
+        && (!('maintenanceMessage' in data) || (data.maintenanceMessage is string && data.maintenanceMessage.size() <= 400))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidService(data) {
+      return data.keys().hasAll([
+          'title', 'description', 'highlights', 'imageUrl', 'ctaLabel', 'order', 'active', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'title', 'description', 'highlights', 'imageUrl', 'storagePath', 'ctaLabel', 'whatsappMessage', 'order', 'active', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 500
+        && data.highlights is list && data.highlights.size() <= 8
+        && (data.highlights.size() == 0 || (data.highlights[0] is string && data.highlights[0].size() <= 120))
+        && isSafeMediaUrl(data.imageUrl) && data.imageUrl.size() >= 1
+        && (!('storagePath' in data) || (data.storagePath is string && data.storagePath.size() <= 500))
+        && data.ctaLabel is string && data.ctaLabel.size() >= 1 && data.ctaLabel.size() <= 60
+        && (!('whatsappMessage' in data) || (data.whatsappMessage is string && data.whatsappMessage.size() <= 400))
+        && data.order is number
+        && data.active is bool
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'name', 'category', 'categoryLabel', 'description', 'priceLabel', 'artwork', 'order', 'active', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'category', 'categoryLabel', 'description', 'priceLabel', 'artwork', 'imageUrl', 'storagePath', 'whatsappMessage', 'order', 'active', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.category in ['eclairage', 'chauffe-eau', 'autre']
+        && data.categoryLabel is string && data.categoryLabel.size() >= 1 && data.categoryLabel.size() <= 80
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 500
+        && data.priceLabel is string && data.priceLabel.size() >= 1 && data.priceLabel.size() <= 80
+        && data.artwork in ['lampe', 'lampadaire', 'chauffe-eau', 'custom']
+        && (!('imageUrl' in data) || isSafeMediaUrl(data.imageUrl))
+        && (!('storagePath' in data) || (data.storagePath is string && data.storagePath.size() <= 500))
+        && (!('whatsappMessage' in data) || (data.whatsappMessage is string && data.whatsappMessage.size() <= 400))
+        && data.order is number
+        && data.active is bool
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRealization(data) {
+      return data.keys().hasAll(['title', 'category', 'order', 'active', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'category', 'description', 'imageUrl', 'storagePath', 'order', 'active', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && (!('description' in data) || (data.description is string && data.description.size() <= 400))
+        && (!('imageUrl' in data) || isSafeMediaUrl(data.imageUrl))
+        && (!('storagePath' in data) || (data.storagePath is string && data.storagePath.size() <= 500))
+        && data.order is number
+        && data.active is bool
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHeroSequence(data) {
+      return data.keys().hasAll(['title', 'subtitle', 'align', 'showCtas', 'order', 'active', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['title', 'subtitle', 'align', 'showCtas', 'order', 'active', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.subtitle is string && data.subtitle.size() <= 240
+        && data.align in ['left', 'center']
+        && data.showCtas is bool
+        && data.order is number
+        && data.active is bool
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomSection(data) {
+      return data.keys().hasAll(['title', 'body', 'sectionType', 'placement', 'order', 'active', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly([
+          'title', 'body', 'sectionType', 'ctaLabel', 'ctaUrl', 'mediaUrl', 'mediaType', 'storagePath', 'placement', 'order', 'active', 'createdBy', 'createdAt', 'updatedAt'
+        ])
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 2000
+        && data.sectionType in ['text', 'banner', 'cta', 'media']
+        && (!('ctaLabel' in data) || (data.ctaLabel is string && data.ctaLabel.size() <= 60))
+        && (!('ctaUrl' in data) || isSafeActionUrl(data.ctaUrl))
+        && (!('mediaUrl' in data) || isSafeMediaUrl(data.mediaUrl))
+        && (!('mediaType' in data) || data.mediaType in ['image', 'video'])
+        && (!('storagePath' in data) || (data.storagePath is string && data.storagePath.size() <= 500))
+        && data.placement in ['after_hero', 'after_services', 'after_shop', 'after_realizations', 'before_contact']
+        && data.order is number
+        && data.active is bool
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLead(data) {
+      return data.keys().hasAll(['name', 'phone', 'serviceType', 'message', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['name', 'phone', 'email', 'serviceType', 'message', 'status', 'createdAt', 'updatedAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 40
+        && (!('email' in data) || (data.email is string && data.email.size() <= 254))
+        && data.serviceType is string && data.serviceType.size() >= 1 && data.serviceType.size() <= 100
+        && data.message is string && data.message.size() >= 2 && data.message.size() <= 1500
+        && data.status in ['nouveau', 'en_cours', 'traite']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCounterUpdate(field) {
+      return incoming().diff(existing()).affectedKeys().hasOnly([field, 'updatedAt'])
+        && incoming()[field] is int
+        && existing()[field] is int
+        && incoming()[field] == existing()[field] + 1
+        && incoming().updatedAt == request.time;
+    }
+
+    // 4. Collections
+    match /promotions/{promotionId} {
+      allow get: if isValidId(promotionId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+      allow create: if isSignedIn() && isValidId(promotionId) && isValidPromotion(incoming())
+        && incoming().createdBy == request.auth.uid && incoming().createdAt == request.time && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isSignedIn() && isValidId(promotionId) && isValidPromotion(incoming())
+        && incoming().createdBy == existing().createdBy && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'mediaType', 'mediaUrl', 'storagePath', 'endDate', 'active', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(promotionId) && isAdmin();
+    }
+
+    match /site_settings/{settingId} {
+      allow get: if settingId == 'main';
+      allow list: if false;
+      allow create: if isSignedIn() && settingId == 'main' && isValidSiteSettings(incoming()) && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isSignedIn() && settingId == 'main' && isValidSiteSettings(incoming()) && incoming().updatedAt == request.time && isAdmin();
+      allow delete: if false;
+    }
+
+    match /services/{serviceId} {
+      allow get: if isValidId(serviceId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+      allow create: if isSignedIn() && isValidId(serviceId) && isValidService(incoming())
+        && incoming().createdBy == request.auth.uid && incoming().createdAt == request.time && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isSignedIn() && isValidId(serviceId) && isValidService(incoming())
+        && incoming().createdBy == existing().createdBy && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'highlights', 'imageUrl', 'storagePath', 'ctaLabel', 'whatsappMessage', 'order', 'active', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(serviceId) && isAdmin();
+    }
+
+    match /products/{productId} {
+      allow get: if isValidId(productId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+      allow create: if isSignedIn() && isValidId(productId) && isValidProduct(incoming())
+        && incoming().createdBy == request.auth.uid && incoming().createdAt == request.time && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isSignedIn() && isValidId(productId) && isValidProduct(incoming())
+        && incoming().createdBy == existing().createdBy && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'categoryLabel', 'description', 'priceLabel', 'artwork', 'imageUrl', 'storagePath', 'whatsappMessage', 'order', 'active', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(productId) && isAdmin();
+    }
+
+    match /realizations/{realizationId} {
+      allow get: if isValidId(realizationId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+      allow create: if isSignedIn() && isValidId(realizationId) && isValidRealization(incoming())
+        && incoming().createdBy == request.auth.uid && incoming().createdAt == request.time && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isSignedIn() && isValidId(realizationId) && isValidRealization(incoming())
+        && incoming().createdBy == existing().createdBy && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'description', 'imageUrl', 'storagePath', 'order', 'active', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(realizationId) && isAdmin();
+    }
+
+    match /hero_sequences/{sequenceId} {
+      allow get: if isValidId(sequenceId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+      allow create: if isSignedIn() && isValidId(sequenceId) && isValidHeroSequence(incoming())
+        && incoming().createdBy == request.auth.uid && incoming().createdAt == request.time && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isSignedIn() && isValidId(sequenceId) && isValidHeroSequence(incoming())
+        && incoming().createdBy == existing().createdBy && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subtitle', 'align', 'showCtas', 'order', 'active', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(sequenceId) && isAdmin();
+    }
+
+    match /custom_sections/{sectionId} {
+      allow get: if isValidId(sectionId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+      allow create: if isSignedIn() && isValidId(sectionId) && isValidCustomSection(incoming())
+        && incoming().createdBy == request.auth.uid && incoming().createdAt == request.time && incoming().updatedAt == request.time && isAdmin();
+      allow update: if isSignedIn() && isValidId(sectionId) && isValidCustomSection(incoming())
+        && incoming().createdBy == existing().createdBy && incoming().createdAt == existing().createdAt && incoming().updatedAt == request.time && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'sectionType', 'ctaLabel', 'ctaUrl', 'mediaUrl', 'mediaType', 'storagePath', 'placement', 'order', 'active', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(sectionId) && isAdmin();
+    }
+
+    // Leads / Contact Requests (public create, strictly admin-only read/update/delete for PII protection)
+    match /leads/{leadId} {
+      allow get: if isValidId(leadId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(leadId)
+        && isValidLead(incoming())
+        && incoming().status == 'nouveau'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn() && isValidId(leadId) && isValidLead(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(leadId) && isAdmin();
+    }
+
+    // Global visitor analytics (public +1 increment only; read strictly admin-only)
+    match /site_analytics/{docId} {
+      allow get: if docId == 'summary' && isAdmin();
+      allow list: if false;
+      allow create: if docId == 'summary'
+        && incoming().keys().hasAll(['totalVisits', 'whatsappClicks', 'phoneClicks', 'leadSubmissions', 'updatedAt'])
+        && incoming().keys().hasOnly(['totalVisits', 'whatsappClicks', 'phoneClicks', 'leadSubmissions', 'updatedAt'])
+        && incoming().totalVisits is int && incoming().totalVisits >= 0 && incoming().totalVisits <= 1
+        && incoming().whatsappClicks is int && incoming().whatsappClicks >= 0 && incoming().whatsappClicks <= 1
+        && incoming().phoneClicks is int && incoming().phoneClicks >= 0 && incoming().phoneClicks <= 1
+        && incoming().leadSubmissions is int && incoming().leadSubmissions >= 0 && incoming().leadSubmissions <= 1
+        && incoming().updatedAt == request.time;
+      allow update: if docId == 'summary' && (
+        isValidCounterUpdate('totalVisits')
+        || isValidCounterUpdate('whatsappClicks')
+        || isValidCounterUpdate('phoneClicks')
+        || isValidCounterUpdate('leadSubmissions')
+      );
+      allow delete: if false;
+    }
+
+    // Daily visitor statistics (public +1 increment only; read strictly admin-only)
+    match /daily_stats/{dateId} {
+      allow get: if dateId.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && isAdmin();
+      allow list: if isAdmin();
+      allow create: if dateId.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && incoming().keys().hasAll(['date', 'visits', 'whatsappClicks', 'phoneClicks', 'updatedAt'])
+        && incoming().keys().hasOnly(['date', 'visits', 'whatsappClicks', 'phoneClicks', 'updatedAt'])
+        && incoming().date == dateId
+        && incoming().visits is int && incoming().visits >= 0 && incoming().visits <= 1
+        && incoming().whatsappClicks is int && incoming().whatsappClicks >= 0 && incoming().whatsappClicks <= 1
+        && incoming().phoneClicks is int && incoming().phoneClicks >= 0 && incoming().phoneClicks <= 1
+        && incoming().updatedAt == request.time;
+      allow update: if dateId.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && (
+        isValidCounterUpdate('visits')
+        || isValidCounterUpdate('whatsappClicks')
+        || isValidCounterUpdate('phoneClicks')
+      );
+      allow delete: if false;
+    }
+
+    // Admins registry (read self only, no client writes)
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && request.auth.uid == uid;
+      allow list: if false;
+      allow create, update, delete: if false;
+    }
+  }
+}
