@@ -53,7 +53,7 @@ export default function LeadFormSection() {
       <h3 className="text-center text-xl font-extrabold text-[#08617a]">
         Envoyer une demande de devis
       </h3>
-      <p className="mt-1.5 text-center text-sm text-slate-600">
+      <p className="mt-1 text-center text-sm text-slate-600">
         Laissez vos coordonnées, notre équipe vous recontacte rapidement.
       </p>
 
@@ -72,7 +72,7 @@ export default function LeadFormSection() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Votre nom"
-              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-[#0f2e3a] focus:border-[#08617a] focus:outline-none focus:ring-2 focus:ring-[#23aad1]/30"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#0f2e3a] focus:border-[#08617a] focus:outline-none focus:ring-2 focus:ring-[#23aad1]/30"
             />
           </div>
           <div>
@@ -88,7 +88,7 @@ export default function LeadFormSection() {
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="Ex. 07 00 00 00 00"
-              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-[#0f2e3a] focus:border-[#08617a] focus:outline-none focus:ring-2 focus:ring-[#23aad1]/30"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#0f2e3a] focus:border-[#08617a] focus:outline-none focus:ring-2 focus:ring-[#23aad1]/30"
             />
           </div>
         </div>
@@ -96,7 +96,7 @@ export default function LeadFormSection() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="lead-email" className="block text-xs font-bold text-[#08617a]">
-              E-mail <span className="font-normal text-slate-400">(optionnel)</span>
+              E-mail <span className="font-normal text-slate-500">(optionnel)</span>
             </label>
             <input
               id="lead-email"
@@ -105,7 +105,7 @@ export default function LeadFormSection() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="vous@exemple.com"
-              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-[#0f2e3a] focus:border-[#08617a] focus:outline-none focus:ring-2 focus:ring-[#23aad1]/30"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#0f2e3a] focus:border-[#08617a] focus:outline-none focus:ring-2 focus:ring-[#23aad1]/30"
             />
           </div>
           <div>
@@ -116,7 +116,7 @@ export default function LeadFormSection() {
               id="lead-service"
               value={serviceType}
               onChange={(e) => setServiceType(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm text-[#0f2e3a] focus:border-[#08617a] focus:outline-none focus:ring-2 focus:ring-[#23aad1]/30"
+              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#0f2e3a] focus:border-[#08617a] focus:outline-none focus:ring-2 focus:ring-[#23aad1]/30"
             >
               {serviceOptions.map((opt) => (
                 <option key={opt} value={opt}>
@@ -140,7 +140,7 @@ export default function LeadFormSection() {
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder="Précisez votre ville et votre besoin..."
-            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm leading-relaxed text-[#0f2e3a] focus:border-[#08617a] focus:outline-none focus:ring-2 focus:ring-[#23aad1]/30"
+            className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#0f2e3a] focus:border-[#08617a] focus:outline-none focus:ring-2 focus:ring-[#23aad1]/30"
           />
         </div>
 
@@ -166,7 +166,7 @@ export default function LeadFormSection() {
         <button
           type="submit"
           disabled={submitting}
-          className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#ef6122] px-6 py-3 text-sm font-bold text-white shadow-sm transition-colors hover:bg-[#d44d12] disabled:opacity-60"
+          className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#ef6122] px-6 py-3 text-sm font-bold text-white transition-colors hover:bg-[#d44d12] disabled:opacity-60"
         >
           {submitting ? (
             <Loader2 className="h-4 w-4 animate-spin" />

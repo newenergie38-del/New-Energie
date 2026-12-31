@@ -48,7 +48,6 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let mounted = true;
-    trackVisitOnce();
 
     loadPublicSiteData()
       .then((payload) => {
@@ -60,6 +59,11 @@ export function SiteDataProvider({ children }: { children: ReactNode }) {
       .catch(() => {
         if (mounted) {
           setLoaded(true);
+        }
+      })
+      .finally(() => {
+        if (mounted) {
+          trackVisitOnce();
         }
       });
 

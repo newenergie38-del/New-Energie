@@ -14,12 +14,19 @@ import {
   where,
 } from 'firebase/firestore';
 import {
+  collection as liteCollection,
+  getDocs as liteGetDocs,
+  limit as liteLimit,
+  query as liteQuery,
+  where as liteWhere,
+} from 'firebase/firestore/lite';
+import {
   deleteObject,
   getDownloadURL,
   ref,
   uploadBytesResumable,
 } from 'firebase/storage';
-import { ADMIN_EMAIL, db, handleFirestoreError, OperationType, storage } from './firebase';
+import { ADMIN_EMAIL, db, dbLite, handleFirestoreError, OperationType, storage } from './firebase';
 
 export const PROMOTIONS_COLLECTION = 'promotions';
 
@@ -91,10 +98,23 @@ export function formatFrenchDate(isoDate: string): string {
   }).format(date);
 }
 
-export function mapDocToPromotion(id: string, data: Record<string, unknown>): Promotion {
-  const createdAtRaw = data.createdAt;
-  const updatedAtRaw = data.updatedAt;
+function toDateValue(raw: unknown): Date | null {
+  if (raw instanceof Timestamp) return raw.toDate();
+  if (raw !== null && typeof raw === 'object' && 'toDate' in raw) {
+    const fn = (raw as { toDate?: unknown }).toDate;
+    if (typeof fn === 'function') {
+      try {
+        const d = fn.call(raw);
+        return d instanceof Date ? d : null;
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
 
+export function mapDocToPromotion(id: string, data: Record<string, unknown>): Promotion {
   return {
     id,
     title: typeof data.title === 'string' && data.title.trim() ? data.title : undefined,
@@ -108,8 +128,8 @@ export function mapDocToPromotion(id: string, data: Record<string, unknown>): Pr
     endDate: typeof data.endDate === 'string' ? data.endDate : '',
     active: data.active === true,
     createdBy: typeof data.createdBy === 'string' ? data.createdBy : '',
-    createdAt: createdAtRaw instanceof Timestamp ? createdAtRaw.toDate() : null,
-    updatedAt: updatedAtRaw instanceof Timestamp ? updatedAtRaw.toDate() : null,
+    createdAt: toDateValue(data.createdAt),
+    updatedAt: toDateValue(data.updatedAt),
   };
 }
 
@@ -213,20 +233,23 @@ export async function uploadPromotionMedia(
 }
 
 export async function fetchActivePromotions(): Promise<Promotion[]> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return [];
+  }
   try {
-    const q = query(
-      collection(db, PROMOTIONS_COLLECTION),
-      where('active', '==', true),
-      limit(20)
+    const q = liteQuery(
+      liteCollection(dbLite, PROMOTIONS_COLLECTION),
+      liteWhere('active', '==', true),
+      liteLimit(20)
     );
-    const snapshot = await getDocs(q);
+    const snapshot = await liteGetDocs(q);
     const items = snapshot.docs
       .map((d) => mapDocToPromotion(d.id, d.data()))
       .filter((item) => item.active && HTTPS_URL_PATTERN.test(item.mediaUrl) && !isPromotionExpired(item.endDate));
     return sortByNewest(items);
   } catch (error) {
-    // Public homepage gracefully logs structured error without crashing the whole showcase
-    console.error('Error fetching active promotions:', error);
+    // Public homepage gracefully falls back without crashing the showcase
+    console.warn('Active promotions fetch skipped:', error);
     return [];
   }
 }

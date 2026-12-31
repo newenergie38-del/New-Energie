@@ -8,40 +8,38 @@ interface ContactAndFooterProps {
 }
 
 export default function ContactAndFooter({ onNavigateAdmin }: ContactAndFooterProps) {
-  const { settings, services, whatsappHref, buildWaUrl, onWhatsAppClick, onPhoneClick } =
-    useSiteData();
+  const { settings, services, whatsappHref, onWhatsAppClick, onPhoneClick } = useSiteData();
 
   return (
     <div className="relative z-10">
-      <section id="contact" className="scroll-mt-[72px] bg-white py-20 sm:py-24">
+      <section id="contact" className="scroll-mt-[72px] bg-white py-20 sm:py-24 lg:py-28">
         <div className="mx-auto max-w-4xl px-4 text-center sm:px-6 lg:px-8">
-          <h2 className="section-heading">Parlons de votre projet</h2>
-          <div className="section-underline mt-4" aria-hidden="true" />
-          <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
-            Panneaux solaires, lampes et lampadaires solaires, chauffe-eau instantané ou électricité
-            du bâtiment : notre équipe vous répond directement.
+          <h2 className="text-[clamp(1.75rem,3vw,2.5rem)] font-extrabold leading-tight tracking-tight text-[#08617a]">
+            Parlons de votre projet
+          </h2>
+          <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
+            Panneaux solaires, lampes et lampadaires solaires, chauffe-eau instantané ou
+            électricité du bâtiment : contactez-nous directement.
           </p>
 
           <div className="mt-10 flex flex-col items-center justify-center gap-4 sm:flex-row">
             <a
-              href={buildWaUrl(
-                `Bonjour ${settings.brandName}, je souhaite discuter de mon projet solaire ou électrique.`
-              )}
+              href={whatsappHref}
               target="_blank"
               rel="noopener noreferrer"
               onClick={onWhatsAppClick}
-              className="inline-flex min-h-[60px] w-full items-center justify-center gap-3 rounded-2xl bg-[#08617a] px-10 py-4 text-base font-extrabold text-white shadow-[0_12px_32px_rgba(8,97,122,0.28)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#064c61] sm:w-auto sm:text-lg"
+              className="inline-flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-xl bg-[#ef6122] px-8 py-3.5 text-base font-bold text-white shadow-[0_8px_22px_rgba(239,97,34,0.3)] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#d44d12] sm:w-auto"
             >
-              <MessageCircle className="h-6 w-6 text-[#f9cc3e]" />
-              <span>Contacter {settings.brandName}</span>
+              <MessageCircle className="h-5 w-5" />
+              <span>Contacter New Énergie</span>
             </a>
 
             <a
               href={settings.phoneHref}
               onClick={onPhoneClick}
-              className="inline-flex min-h-[60px] w-full items-center justify-center gap-2.5 rounded-2xl border-2 border-[#08617a] bg-white px-8 py-4 text-base font-bold text-[#08617a] transition-colors duration-200 hover:bg-[#f1f9fa] sm:w-auto"
+              className="inline-flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-xl border-2 border-[#08617a] bg-white px-8 py-3.5 text-base font-bold text-[#08617a] transition-colors duration-200 hover:bg-[#08617a] hover:text-white sm:w-auto"
             >
-              <PhoneCall className="h-5 w-5 text-[#ef6122]" />
+              <PhoneCall className="h-5 w-5" />
               <span className="tabular-nums">{settings.phoneDisplay}</span>
             </a>
           </div>
@@ -69,19 +67,21 @@ export default function ContactAndFooter({ onNavigateAdmin }: ContactAndFooterPr
                   {settings.brandName}
                 </span>
               </a>
-              <p className="mt-4 text-sm leading-relaxed text-slate-300">
+              <p className="mt-4 text-sm leading-relaxed text-white/80">
                 {settings.footerDescription}
               </p>
             </div>
 
             <div>
-              <h3 className="text-sm font-extrabold tracking-wide text-white">Navigation</h3>
+              <h3 className="text-sm font-extrabold tracking-wider text-white uppercase">
+                Navigation
+              </h3>
               <ul className="mt-4 space-y-2.5 text-sm">
                 {NAV_ITEMS.map((item) => (
                   <li key={item.href}>
                     <a
                       href={item.href}
-                      className="text-slate-300 transition-colors hover:text-[#f9cc3e]"
+                      className="text-white/80 transition-colors hover:text-[#f9cc3e]"
                     >
                       {item.label}
                     </a>
@@ -91,7 +91,9 @@ export default function ContactAndFooter({ onNavigateAdmin }: ContactAndFooterPr
             </div>
 
             <div>
-              <h3 className="text-sm font-extrabold tracking-wide text-white">Nos services</h3>
+              <h3 className="text-sm font-extrabold tracking-wider text-white uppercase">
+                Nos services
+              </h3>
               <ul className="mt-4 space-y-2.5 text-sm">
                 {services
                   .filter((s) => s.active)
@@ -99,7 +101,7 @@ export default function ContactAndFooter({ onNavigateAdmin }: ContactAndFooterPr
                     <li key={service.id}>
                       <a
                         href="#services"
-                        className="text-slate-300 transition-colors hover:text-[#f9cc3e]"
+                        className="text-white/80 transition-colors hover:text-[#f9cc3e]"
                       >
                         {service.title}
                       </a>
@@ -108,7 +110,7 @@ export default function ContactAndFooter({ onNavigateAdmin }: ContactAndFooterPr
                 <li>
                   <a
                     href="#boutique"
-                    className="text-slate-300 transition-colors hover:text-[#f9cc3e]"
+                    className="text-white/80 transition-colors hover:text-[#f9cc3e]"
                   >
                     Boutique
                   </a>
@@ -117,7 +119,9 @@ export default function ContactAndFooter({ onNavigateAdmin }: ContactAndFooterPr
             </div>
 
             <div>
-              <h3 className="text-sm font-extrabold tracking-wide text-white">Contact</h3>
+              <h3 className="text-sm font-extrabold tracking-wider text-white uppercase">
+                Contact
+              </h3>
               <ul className="mt-4 space-y-3 text-sm">
                 <li>
                   <a
@@ -125,32 +129,32 @@ export default function ContactAndFooter({ onNavigateAdmin }: ContactAndFooterPr
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={onWhatsAppClick}
-                    className="flex items-start gap-2.5 text-slate-300 transition-colors hover:text-[#f9cc3e]"
+                    className="flex items-start gap-2.5 text-white/80 transition-colors hover:text-[#f9cc3e]"
                   >
                     <MessageCircle className="mt-0.5 h-4 w-4 shrink-0 text-[#55ca90]" />
-                    <span className="tabular-nums">WhatsApp : {settings.whatsappDisplay}</span>
+                    <span className="tabular-nums">{settings.whatsappDisplay}</span>
                   </a>
                 </li>
                 <li>
                   <a
                     href={settings.phoneHref}
                     onClick={onPhoneClick}
-                    className="flex items-start gap-2.5 text-slate-300 transition-colors hover:text-[#f9cc3e]"
+                    className="flex items-start gap-2.5 text-white/80 transition-colors hover:text-[#f9cc3e]"
                   >
                     <PhoneCall className="mt-0.5 h-4 w-4 shrink-0 text-[#fe8e24]" />
-                    <span className="tabular-nums">Tél. : {settings.phoneDisplay}</span>
+                    <span className="tabular-nums">{settings.phoneDisplay}</span>
                   </a>
                 </li>
                 <li>
                   <a
                     href={`mailto:${settings.email}`}
-                    className="flex items-start gap-2.5 text-slate-300 transition-colors hover:text-[#f9cc3e]"
+                    className="flex items-start gap-2.5 text-white/80 transition-colors hover:text-[#f9cc3e]"
                   >
                     <Mail className="mt-0.5 h-4 w-4 shrink-0 text-[#23aad1]" />
                     <span className="break-all">{settings.email}</span>
                   </a>
                 </li>
-                <li className="flex items-start gap-2.5 text-slate-300">
+                <li className="flex items-start gap-2.5 text-white/80">
                   <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#f9cc3e]" />
                   <span>{settings.country}</span>
                 </li>
@@ -159,16 +163,13 @@ export default function ContactAndFooter({ onNavigateAdmin }: ContactAndFooterPr
           </div>
         </div>
 
-        <div className="border-t border-white/10 bg-[#283339]">
-          <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-5 text-center text-xs text-slate-300 sm:flex-row sm:px-6 lg:px-8">
+        <div className="border-t border-white/15 bg-[#283339]">
+          <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-2 px-4 py-5 text-center text-xs text-white/75 sm:flex-row sm:px-6 lg:px-8">
             <p>
               © {new Date().getFullYear()} {settings.brandName}. Tous droits réservés.
             </p>
             <div className="flex items-center gap-4">
               <p>Solaire et électricité — {settings.country}</p>
-              <span aria-hidden="true" className="text-white/25">
-                ·
-              </span>
               <a
                 href="/admin"
                 onClick={(e) => {
@@ -177,7 +178,7 @@ export default function ContactAndFooter({ onNavigateAdmin }: ContactAndFooterPr
                     onNavigateAdmin();
                   }
                 }}
-                className="text-slate-300/90 transition-colors hover:text-[#f9cc3e]"
+                className="text-white/75 transition-colors hover:text-[#f9cc3e]"
               >
                 Administration
               </a>

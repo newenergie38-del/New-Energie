@@ -1,6 +1,13 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
-import { doc, getDocFromServer, getFirestore } from 'firebase/firestore';
+import {
+  doc,
+  getDocFromServer,
+  getFirestore,
+  initializeFirestore,
+  type Firestore,
+} from 'firebase/firestore';
+import { getFirestore as getFirestoreLite } from 'firebase/firestore/lite';
 import { getStorage } from 'firebase/storage';
 import firebaseConfig from '../../firebase-applet-config.json';
 
@@ -11,7 +18,25 @@ export const FIRESTORE_DATABASE_ID = firebaseConfig.firestoreDatabaseId;
 const app = initializeApp(firebaseConfig);
 
 // Pass firestoreDatabaseId explicitly — never rely on (default).
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+// Force long-polling so proxied/iframe/filtered networks keep admin live sync stable.
+let firestoreDb: Firestore;
+try {
+  firestoreDb = initializeFirestore(
+    app,
+    {
+      experimentalForceLongPolling: true,
+      ignoreUndefinedProperties: true,
+    },
+    firebaseConfig.firestoreDatabaseId
+  );
+} catch {
+  firestoreDb = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+}
+
+export const db = firestoreDb;
+// Lightweight REST-only Firestore client (no persistent WebChannel stream)
+// used by the public showcase to avoid 10-second streaming timeouts.
+export const dbLite = getFirestoreLite(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const storage = getStorage(app);
 
@@ -116,7 +141,7 @@ export function formatFirebaseError(error: unknown, actionLabel = 'cette action'
     return `Session expirée. Veuillez vous reconnecter pour effectuer ${actionLabel}.`;
   }
   if (lower.includes('unavailable') || lower.includes('client is offline')) {
-    return `Connexion à Firebase momentanément indisponible. Vérifiez votre réseau Internet et réessayez.`;
+    return `Connexion à Firebase momentanément indisponible. Vérifiez votre réseau Internet, désactivez tout bloqueur de publicité/VPN pour firestore.googleapis.com, puis réessayez.`;
   }
   if (lower.includes('failed-precondition')) {
     return `Précondition Firestore manquante pour ${actionLabel}${targetSuffix}.`;
@@ -129,13 +154,20 @@ export function formatFirebaseError(error: unknown, actionLabel = 'cette action'
 }
 
 export async function testConnection(): Promise<void> {
+  if (!firebaseConfig.projectId || !firebaseConfig.firestoreDatabaseId) {
+    console.error('Missing Firebase projectId or firestoreDatabaseId configuration.');
+    return;
+  }
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return;
+  }
   try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
+    await getDocFromServer(doc(db, 'site_settings', 'main'));
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
+      console.warn(
+        'Firestore is currently unreachable from this browser (offline or network restricted). Retrying automatically when connectivity resumes.'
+      );
     }
   }
 }
-
-void testConnection();

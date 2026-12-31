@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   GoogleAuthProvider,
+  getRedirectResult,
   onAuthStateChanged,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut,
   type User,
 } from 'firebase/auth';
@@ -115,6 +117,7 @@ function translateAuthError(error: unknown): string {
     typeof error === 'object' && error !== null && 'code' in error
       ? String((error as { code: string }).code)
       : '';
+  const message = error instanceof Error ? error.message : '';
   switch (code) {
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
@@ -123,15 +126,32 @@ function translateAuthError(error: unknown): string {
     case 'auth/invalid-email':
       return 'Adresse e-mail invalide.';
     case 'auth/operation-not-allowed':
-      return "La connexion par e-mail/mot de passe n'est pas encore activée dans la console Firebase. Utilisez le bouton Google ci-dessous ou activez la méthode E-mail/Mot de passe.";
+      return "La connexion par e-mail/mot de passe n'est pas activée dans votre projet Firebase. Cliquez sur « Se connecter avec Google » ci-dessus (ou activez E-mail/Mot de passe dans la console Firebase > Authentication > Sign-in method).";
+    case 'auth/admin-restricted-operation':
+      return 'Cette méthode de connexion est restreinte dans la configuration Firebase Auth.';
     case 'auth/too-many-requests':
       return 'Trop de tentatives. Patientez quelques minutes avant de réessayer.';
     case 'auth/popup-closed-by-user':
-      return 'Fenêtre de connexion Google fermée avant la fin.';
+      return "Le navigateur ou l'aperçu a interrompu la fenêtre Google avant la validation (aucune minuterie n'est imposée par le site). Utilisez le bouton « Connexion sans pop-up (redirection) » ci-dessous ou ouvrez /admin dans un nouvel onglet.";
+    case 'auth/popup-blocked':
+      return "La fenêtre Google a été bloquée par le navigateur. Utilisez « Connexion sans pop-up (redirection) » ci-dessous ou autorisez les pop-ups pour ce site.";
+    case 'auth/cancelled-popup-request':
+      return 'Demande de connexion annulée. Cliquez une seule fois sur « Se connecter avec Google ».';
+    case 'auth/unauthorized-domain':
+      return `Domaine non autorisé dans Firebase Auth (${window.location.hostname}). Ajoutez-le dans Firebase Console > Authentication > Paramètres > Domaines autorisés.`;
+    case 'auth/internal-error':
+      return "Erreur interne Firebase Auth lors de l'ouverture de Google. Vérifiez que les cookies tiers et pop-ups sont autorisés, ou ouvrez la page /admin dans un nouvel onglet du navigateur.";
+    case 'auth/web-storage-unsupported':
+      return 'Stockage navigateur bloqué (navigation privée ou iframe restreinte). Ouvrez la page /admin dans un onglet normal.';
+    case 'auth/account-exists-with-different-credential':
+      return 'Un compte existe déjà avec cette adresse e-mail via une autre méthode de connexion.';
     case 'auth/network-request-failed':
-      return 'Erreur réseau. Vérifiez votre connexion Internet.';
+      return 'Erreur réseau. Vérifiez votre connexion Internet puis réessayez.';
     default:
-      return 'Impossible de vous connecter pour le moment. Vérifiez vos identifiants.';
+      if (code) {
+        return `Échec de connexion (${code}).${message ? ` ${message}` : ''}`;
+      }
+      return 'Impossible de vous connecter pour le moment. Essayez « Se connecter avec Google » ou ouvrez /admin dans un nouvel onglet.';
   }
 }
 
@@ -147,6 +167,8 @@ export default function AdminPage({ onNavigateHome }: AdminPageProps) {
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
+  const [deniedEmail, setDeniedEmail] = useState<string | null>(null);
+  const manualSignInInFlightRef = useRef(false);
 
   // Navigation & data state
   const [activeTab, setActiveTab] = useState<AdminTab>('dashboard');
@@ -217,20 +239,50 @@ export default function AdminPage({ onNavigateHome }: AdminPageProps) {
   }, []);
 
   useEffect(() => {
+    // Capture any error returned after a Google redirect sign-in attempt.
+    getRedirectResult(auth).catch((err) => {
+      setAuthError(translateAuthError(err));
+    });
+
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-      setUser(currentUser);
-      setAuthReady(true);
-      if (!currentUser) {
-        setIsAdmin(false);
-        setLiveConnected(false);
+      if (manualSignInInFlightRef.current) {
         return;
       }
+
+      if (!currentUser) {
+        setUser(null);
+        setIsAdmin(false);
+        setLiveConnected(false);
+        setAuthReady(true);
+        return;
+      }
+
+      if (!currentUser.emailVerified) {
+        setUser(currentUser);
+        setIsAdmin(false);
+        setLiveConnected(false);
+        setAuthReady(true);
+        return;
+      }
+
       setCheckingRole(true);
       try {
         const allowed = await isUserAdmin(currentUser);
-        setIsAdmin(allowed);
+        if (!allowed) {
+          const blockedEmail = currentUser.email ?? 'ce compte';
+          setDeniedEmail(blockedEmail);
+          setIsAdmin(false);
+          setLiveConnected(false);
+          setUser(null);
+          await signOut(auth);
+          return;
+        }
+        setDeniedEmail(null);
+        setUser(currentUser);
+        setIsAdmin(true);
       } finally {
         setCheckingRole(false);
+        setAuthReady(true);
       }
     });
     return () => unsubscribe();
@@ -379,6 +431,7 @@ export default function AdminPage({ onNavigateHome }: AdminPageProps) {
     e.preventDefault();
     setAuthError(null);
     setAuthNotice(null);
+    setDeniedEmail(null);
     setAuthLoading(true);
     try {
       await signInWithEmailAndPassword(auth, email.trim(), password);
@@ -391,14 +444,55 @@ export default function AdminPage({ onNavigateHome }: AdminPageProps) {
   };
 
   const handleGoogleSignIn = async () => {
+    if (manualSignInInFlightRef.current) return;
     setAuthError(null);
     setAuthNotice(null);
+    setDeniedEmail(null);
     setAuthLoading(true);
+    manualSignInInFlightRef.current = true;
     try {
-      await signInWithPopup(auth, new GoogleAuthProvider());
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      const credential = await signInWithPopup(auth, provider);
+      if (!credential.user.emailVerified) {
+        setUser(credential.user);
+        setIsAdmin(false);
+        return;
+      }
+      const allowed = await isUserAdmin(credential.user);
+      if (!allowed) {
+        const blockedEmail = credential.user.email ?? 'ce compte Google';
+        setDeniedEmail(blockedEmail);
+        setIsAdmin(false);
+        setLiveConnected(false);
+        setUser(null);
+        await signOut(auth);
+      } else {
+        setDeniedEmail(null);
+        setUser(credential.user);
+        setIsAdmin(true);
+      }
     } catch (err) {
       setAuthError(translateAuthError(err));
     } finally {
+      manualSignInInFlightRef.current = false;
+      setAuthLoading(false);
+      setAuthReady(true);
+    }
+  };
+
+  const handleGoogleRedirectSignIn = async () => {
+    if (manualSignInInFlightRef.current) return;
+    setAuthError(null);
+    setAuthNotice(null);
+    setDeniedEmail(null);
+    setAuthLoading(true);
+    try {
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: 'select_account' });
+      await signInWithRedirect(auth, provider);
+    } catch (err) {
+      setAuthError(translateAuthError(err));
       setAuthLoading(false);
     }
   };
@@ -439,12 +533,29 @@ export default function AdminPage({ onNavigateHome }: AdminPageProps) {
     try {
       await user.reload();
       await user.getIdToken(true);
-      const allowed = await isUserAdmin(auth.currentUser);
-      setUser(auth.currentUser);
-      setIsAdmin(allowed);
-      if (allowed) {
-        await loadAllData();
+      const refreshed = auth.currentUser;
+      if (!refreshed) {
+        setUser(null);
+        setIsAdmin(false);
+        return;
       }
+      if (!refreshed.emailVerified) {
+        setUser(refreshed);
+        setIsAdmin(false);
+        return;
+      }
+      const allowed = await isUserAdmin(refreshed);
+      if (!allowed) {
+        setDeniedEmail(refreshed.email ?? 'ce compte');
+        setUser(null);
+        setIsAdmin(false);
+        setLiveConnected(false);
+        await signOut(auth);
+        return;
+      }
+      setDeniedEmail(null);
+      setUser(refreshed);
+      setIsAdmin(true);
     } finally {
       setCheckingRole(false);
     }
@@ -680,83 +791,157 @@ export default function AdminPage({ onNavigateHome }: AdminPageProps) {
             </div>
             <div className="ne-spectrum-bar h-1 w-full" aria-hidden="true" />
             <div className="p-8">
-              <form onSubmit={handleEmailSignIn} className="space-y-4">
-                <div>
-                  <label htmlFor="admin-email" className="block text-sm font-bold text-[#08617a]">
-                    Adresse e-mail
-                  </label>
-                  <input
-                    id="admin-email"
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder={ADMIN_EMAIL}
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-[#08617a] focus:outline-none focus:ring-2 focus:ring-[#23aad1]/30"
-                  />
-                </div>
-                <div>
-                  <div className="flex items-center justify-between">
-                    <label
-                      htmlFor="admin-password"
-                      className="block text-sm font-bold text-[#08617a]"
-                    >
-                      Mot de passe
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => void handlePasswordReset()}
-                      className="text-xs font-semibold text-[#188c77] hover:underline"
-                    >
-                      Mot de passe oublié ?
-                    </button>
-                  </div>
-                  <input
-                    id="admin-password"
-                    type="password"
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className="mt-1 w-full rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-[#08617a] focus:outline-none focus:ring-2 focus:ring-[#23aad1]/30"
-                  />
-                </div>
-
-                {authError && (
-                  <p className="rounded-xl bg-[#f73e4e]/10 px-4 py-3 text-xs font-semibold text-[#b32231]">
-                    {authError}
-                  </p>
-                )}
-                {authNotice && (
-                  <p className="rounded-xl bg-[#26a68d]/12 px-4 py-3 text-xs font-semibold text-[#12685a]">
-                    {authNotice}
-                  </p>
-                )}
-
-                <button
-                  type="submit"
-                  disabled={authLoading}
-                  className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-[#ef6122] px-5 py-3 text-sm font-bold text-white hover:bg-[#d44d12] disabled:opacity-60"
+              {deniedEmail && (
+                <div
+                  role="alert"
+                  className="mb-5 flex items-start gap-3 rounded-xl border border-[#f73e4e]/35 bg-[#f73e4e]/10 p-4 text-left"
                 >
-                  {authLoading && <Loader2 className="h-4 w-4 animate-spin" />}
-                  Se connecter
-                </button>
-              </form>
+                  <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-[#b32231]" />
+                  <div className="text-xs leading-relaxed text-[#7c1420]">
+                    <p className="text-sm font-extrabold text-[#b32231]">Accès refusé</p>
+                    <p className="mt-0.5">
+                      Le compte <strong>{deniedEmail}</strong> n&apos;est pas autorisé à accéder à
+                      l&apos;administration. Il a été déconnecté immédiatement.
+                    </p>
+                  </div>
+                </div>
+              )}
 
-              <div className="my-5 flex items-center gap-3">
-                <div className="h-px flex-1 bg-slate-200" />
-                <span className="text-xs font-semibold text-slate-400">ou</span>
-                <div className="h-px flex-1 bg-slate-200" />
-              </div>
+              {authError && (
+                <div
+                  role="alert"
+                  className="mb-4 rounded-xl border border-[#f73e4e]/30 bg-[#f73e4e]/10 px-4 py-3 text-xs leading-relaxed font-semibold text-[#b32231]"
+                >
+                  {authError}
+                </div>
+              )}
+
+              {authNotice && (
+                <div className="mb-4 rounded-xl bg-[#26a68d]/12 px-4 py-3 text-xs font-semibold text-[#12685a]">
+                  {authNotice}
+                </div>
+              )}
+
+              <p className="mb-3 text-center text-xs leading-relaxed text-slate-600">
+                Connectez-vous avec votre compte Google administrateur (
+                <strong className="text-[#08617a]">{ADMIN_EMAIL}</strong>) :
+              </p>
 
               <button
                 type="button"
                 disabled={authLoading}
                 onClick={() => void handleGoogleSignIn()}
-                className="inline-flex min-h-[48px] w-full items-center justify-center rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-bold text-[#08617a] hover:bg-[#f1f9fa] disabled:opacity-60"
+                className="inline-flex min-h-[52px] w-full items-center justify-center gap-3 rounded-xl bg-white px-5 py-3 text-sm font-extrabold text-[#08617a] shadow-sm ring-2 ring-[#08617a]/20 transition-all hover:bg-[#f1f9fa] hover:ring-[#08617a]/50 disabled:opacity-60"
               >
-                Continuer avec Google
+                {authLoading ? (
+                  <Loader2 className="h-5 w-5 animate-spin text-[#08617a]" />
+                ) : (
+                  <svg className="h-5 w-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      fill="#4285F4"
+                      d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.27 14.29a7.17 7.17 0 0 1 0-4.58V6.62H1.29a12 12 0 0 0 0 10.76l3.98-3.09z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                    />
+                  </svg>
+                )}
+                <span>Se connecter avec Google</span>
               </button>
+
+              <button
+                type="button"
+                disabled={authLoading}
+                onClick={() => void handleGoogleRedirectSignIn()}
+                className="mt-2.5 inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-xl border border-[#08617a]/25 bg-[#f1f9fa] px-4 py-2.5 text-xs font-bold text-[#08617a] transition-colors hover:bg-[#e1f2f5] disabled:opacity-60"
+              >
+                <span>Connexion sans pop-up (redirection)</span>
+              </button>
+
+              <p className="mt-3 text-center text-[11px] leading-relaxed text-slate-500">
+                Aucune minuterie n&apos;est appliquée à la fenêtre Google. Si l&apos;aperçu coupe la
+                pop-up, essayez la redirection ou{' '}
+                <a
+                  href="/admin"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="font-bold text-[#08617a] underline underline-offset-2"
+                >
+                  ouvrez /admin dans un nouvel onglet
+                </a>
+                .
+              </p>
+
+              <details className="mt-6 rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                <summary className="cursor-pointer text-xs font-bold text-[#08617a]">
+                  Connexion par e-mail / mot de passe (optionnel)
+                </summary>
+                <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
+                  Cette option fonctionne uniquement après activation de{' '}
+                  <strong>E-mail/Mot de passe</strong> dans la console Firebase (Authentication →
+                  Sign-in method).
+                </p>
+                <form onSubmit={handleEmailSignIn} className="mt-3 space-y-3">
+                  <div>
+                    <label htmlFor="admin-email" className="block text-xs font-bold text-[#08617a]">
+                      Adresse e-mail
+                    </label>
+                    <input
+                      id="admin-email"
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder={ADMIN_EMAIL}
+                      className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-[#08617a] focus:outline-none focus:ring-2 focus:ring-[#23aad1]/30"
+                    />
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <label
+                        htmlFor="admin-password"
+                        className="block text-xs font-bold text-[#08617a]"
+                      >
+                        Mot de passe
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => void handlePasswordReset()}
+                        className="text-[11px] font-semibold text-[#188c77] hover:underline"
+                      >
+                        Mot de passe oublié ?
+                      </button>
+                    </div>
+                    <input
+                      id="admin-password"
+                      type="password"
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm focus:border-[#08617a] focus:outline-none focus:ring-2 focus:ring-[#23aad1]/30"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={authLoading}
+                    className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-[#ef6122] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#d44d12] disabled:opacity-60"
+                  >
+                    {authLoading && <Loader2 className="h-4 w-4 animate-spin" />}
+                    Se connecter
+                  </button>
+                </form>
+              </details>
             </div>
           </div>
         </main>

@@ -6,15 +6,27 @@ import {
   doc,
   getDoc,
   getDocs,
-  increment,
   limit,
   query,
   serverTimestamp,
   setDoc,
   updateDoc,
-  where,
   writeBatch,
 } from 'firebase/firestore';
+import {
+  addDoc as liteAddDoc,
+  collection as liteCollection,
+  doc as liteDoc,
+  getDoc as liteGetDoc,
+  getDocs as liteGetDocs,
+  increment as liteIncrement,
+  limit as liteLimit,
+  query as liteQuery,
+  serverTimestamp as liteServerTimestamp,
+  setDoc as liteSetDoc,
+  updateDoc as liteUpdateDoc,
+  where as liteWhere,
+} from 'firebase/firestore/lite';
 import {
   deleteObject,
   getDownloadURL,
@@ -29,7 +41,7 @@ import {
   SERVICES,
   type ProductArtworkType,
 } from '../data/content';
-import { db, handleFirestoreError, OperationType, storage } from './firebase';
+import { db, dbLite, handleFirestoreError, OperationType, storage } from './firebase';
 import {
   ALLOWED_IMAGE_TYPES,
   ALLOWED_VIDEO_TYPES,
@@ -276,7 +288,19 @@ export const DEFAULT_HERO_SEQUENCES: HeroSequenceRecord[] = HERO_SEQUENCES.map((
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 function toDateOrNull(val: unknown): Date | null {
-  return val instanceof Timestamp ? val.toDate() : null;
+  if (val instanceof Timestamp) return val.toDate();
+  if (val !== null && typeof val === 'object' && 'toDate' in val) {
+    const fn = (val as { toDate?: unknown }).toDate;
+    if (typeof fn === 'function') {
+      try {
+        const d = fn.call(val);
+        return d instanceof Date ? d : null;
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
 }
 
 function isSafeMedia(url: string): boolean {
@@ -527,23 +551,47 @@ export function mapLead(id: string, d: Record<string, unknown>): LeadRecord {
 // ── Public Data Loader (one-time bounded queries) ─────────────────────────────
 
 export async function loadPublicSiteData(): Promise<PublicSitePayload> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return {
+      settings: DEFAULT_SITE_SETTINGS,
+      services: DEFAULT_SERVICES,
+      products: DEFAULT_PRODUCTS,
+      realizations: DEFAULT_REALIZATIONS,
+      heroSequences: DEFAULT_HERO_SEQUENCES,
+      promotions: [],
+      customSections: [],
+    };
+  }
+
   const [settingsSnap, servicesSnap, productsSnap, realSnap, heroSnap, customSnap, promotions] =
     await Promise.all([
-      getDoc(doc(db, 'site_settings', 'main')).catch(() => null),
-      getDocs(query(collection(db, 'services'), where('active', '==', true), limit(20))).catch(
-        () => null
-      ),
-      getDocs(query(collection(db, 'products'), where('active', '==', true), limit(40))).catch(
-        () => null
-      ),
-      getDocs(query(collection(db, 'realizations'), where('active', '==', true), limit(24))).catch(
-        () => null
-      ),
-      getDocs(
-        query(collection(db, 'hero_sequences'), where('active', '==', true), limit(15))
+      liteGetDoc(liteDoc(dbLite, 'site_settings', 'main')).catch(() => null),
+      liteGetDocs(
+        liteQuery(liteCollection(dbLite, 'services'), liteWhere('active', '==', true), liteLimit(20))
       ).catch(() => null),
-      getDocs(
-        query(collection(db, 'custom_sections'), where('active', '==', true), limit(20))
+      liteGetDocs(
+        liteQuery(liteCollection(dbLite, 'products'), liteWhere('active', '==', true), liteLimit(40))
+      ).catch(() => null),
+      liteGetDocs(
+        liteQuery(
+          liteCollection(dbLite, 'realizations'),
+          liteWhere('active', '==', true),
+          liteLimit(24)
+        )
+      ).catch(() => null),
+      liteGetDocs(
+        liteQuery(
+          liteCollection(dbLite, 'hero_sequences'),
+          liteWhere('active', '==', true),
+          liteLimit(15)
+        )
+      ).catch(() => null),
+      liteGetDocs(
+        liteQuery(
+          liteCollection(dbLite, 'custom_sections'),
+          liteWhere('active', '==', true),
+          liteLimit(20)
+        )
       ).catch(() => null),
       fetchActivePromotions(),
     ]);
@@ -591,38 +639,41 @@ async function bumpCounter(
   summaryField: 'totalVisits' | 'whatsappClicks' | 'phoneClicks' | 'leadSubmissions',
   dailyField?: 'visits' | 'whatsappClicks' | 'phoneClicks'
 ): Promise<void> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) {
+    return;
+  }
   try {
-    const summaryRef = doc(db, 'site_analytics', 'summary');
+    const summaryRef = liteDoc(dbLite, 'site_analytics', 'summary');
     try {
-      await updateDoc(summaryRef, {
-        [summaryField]: increment(1),
-        updatedAt: serverTimestamp(),
+      await liteUpdateDoc(summaryRef, {
+        [summaryField]: liteIncrement(1),
+        updatedAt: liteServerTimestamp(),
       });
     } catch {
-      await setDoc(summaryRef, {
+      await liteSetDoc(summaryRef, {
         totalVisits: summaryField === 'totalVisits' ? 1 : 0,
         whatsappClicks: summaryField === 'whatsappClicks' ? 1 : 0,
         phoneClicks: summaryField === 'phoneClicks' ? 1 : 0,
         leadSubmissions: summaryField === 'leadSubmissions' ? 1 : 0,
-        updatedAt: serverTimestamp(),
+        updatedAt: liteServerTimestamp(),
       });
     }
 
     if (dailyField) {
       const today = getTodayDateString();
-      const dailyRef = doc(db, 'daily_stats', today);
+      const dailyRef = liteDoc(dbLite, 'daily_stats', today);
       try {
-        await updateDoc(dailyRef, {
-          [dailyField]: increment(1),
-          updatedAt: serverTimestamp(),
+        await liteUpdateDoc(dailyRef, {
+          [dailyField]: liteIncrement(1),
+          updatedAt: liteServerTimestamp(),
         });
       } catch {
-        await setDoc(dailyRef, {
+        await liteSetDoc(dailyRef, {
           date: today,
           visits: dailyField === 'visits' ? 1 : 0,
           whatsappClicks: dailyField === 'whatsappClicks' ? 1 : 0,
           phoneClicks: dailyField === 'phoneClicks' ? 1 : 0,
-          updatedAt: serverTimestamp(),
+          updatedAt: liteServerTimestamp(),
         });
       }
     }
@@ -685,15 +736,15 @@ export async function submitLead(input: {
     serviceType: serviceType.slice(0, 100),
     message,
     status: 'nouveau',
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
+    createdAt: liteServerTimestamp(),
+    updatedAt: liteServerTimestamp(),
   };
   if (email) {
     payload.email = email;
   }
 
   try {
-    const refDoc = await addDoc(collection(db, 'leads'), payload);
+    const refDoc = await liteAddDoc(liteCollection(dbLite, 'leads'), payload);
     void bumpCounter('leadSubmissions');
     return refDoc.id;
   } catch (error) {
